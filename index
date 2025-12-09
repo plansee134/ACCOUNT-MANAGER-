@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="ar" dir="rtl" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Monthly Collection Card</title>
+
+  <!-- Canva element SDK (لو شغال جوه كانفا) -->
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+
+  <!-- Cairo font -->
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+  <!-- Tailwind -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    body {
+      box-sizing: border-box;
+    }
+    * {
+      font-family: 'Cairo', sans-serif;
+    }
+
+    .gradient-bg {
+      background: linear-gradient(135deg, #f4d88c 0%, #e6a925 50%, #c97e1f 100%);
+    }
+
+    .card-shadow {
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.08);
+    }
+
+    .medal-icon {
+      width: 24px;
+      height: 24px;
+      display: inline-block;
+      margin-left: 8px;
+    }
+
+    /* أنيميشن الاحتفال على الكارت */
+    @keyframes popCard {
+      0% {
+        transform: scale(1);
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.12);
+      }
+      40% {
+        transform: scale(1.05);
+        box-shadow: 0 20px 60px rgba(230, 169, 37, 0.5);
+      }
+      100% {
+        transform: scale(1);
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.12);
+      }
+    }
+
+    #main-card.celebrate {
+      animation: popCard 0.8s ease-out;
+      border: 2px solid rgba(230, 169, 37, 0.7);
+    }
+
+    /* Confetti */
+    .confetti-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 50;
+    }
+
+    .confetti-piece {
+      position: absolute;
+      top: -12px;
+      width: 8px;
+      height: 16px;
+      border-radius: 2px;
+      opacity: 0.9;
+      animation-name: confetti-fall;
+      animation-timing-function: ease-out;
+    }
+
+    @keyframes confetti-fall {
+      to {
+        transform: translateY(110vh) rotateZ(240deg);
+        opacity: 0;
+      }
+    }
+  </style>
+
+  <style>@view-transition { navigation: auto; }</style>
+</head>
+<body class="h-full">
+  <div class="gradient-bg w-full h-full flex items-center justify-center p-8">
+    <div id="main-card" class="bg-white rounded-3xl card-shadow max-w-4xl w-full p-10">
+      <!-- Header Section -->
+      <div class="mb-6">
+        <h2 id="card-title" class="text-lg font-light opacity-70">
+          إجمالي تحصيل الشهر
+        </h2>
+      </div>
+
+      <!-- Main Amount -->
+      <div class="mb-8 text-center">
+        <div
+          id="total-amount"
+          class="text-5xl md:text-7xl font-black tracking-tight leading-tight"
+          style="color: #e6a925;"
+          data-raw="0"
+        >
+          0 EGP
+        </div>
+      </div>
+
+      <!-- Top Achievers Section -->
+      <div class="space-y-4 pt-6 border-t border-gray-200">
+        <!-- Top Achiever Month -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <svg class="medal-icon" viewBox="0 0 24 24" fill="none"
+                 xmlns="http://www.w3.org/2000/svg">
+              <circle cx="12" cy="10" r="6" fill="#e6a925" />
+              <path d="M12 4L13.5 8.5L18 9L14.5 12L15.5 16.5L12 14L8.5 16.5L9.5 12L6 9L10.5 8.5L12 4Z"
+                    fill="#f4d88c" />
+              <path d="M8 15L7 22L12 19L17 22L16 15"
+                    stroke="#e6a925" stroke-width="1.5" fill="none" />
+            </svg>
+            <span id="top-month-label" class="text-lg font-light">
+              Top Achiever الشهر:
+            </span>
+          </div>
+          <span id="top-month-name" class="text-lg font-semibold">
+            —
+          </span>
+        </div>
+
+        <!-- Top Achiever Today -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <svg class="medal-icon" viewBox="0 0 24 24" fill="none"
+                 xmlns="http://www.w3.org/2000/svg">
+              <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z"
+                    fill="#e6a925" />
+            </svg>
+            <span id="top-today-label" class="text-lg font-light">
+              Top Achiever اليوم:
+            </span>
+          </div>
+          <span id="top-today-name" class="text-lg font-semibold">
+            —
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- صوت الاحتفال (تصفيق – CC0) -->
+  <audio
+    id="celebration-sound"
+    src="https://www.free-stock-music.com/music/sound-effects-library/mp3/sound-effects-library-applauding.mp3"
+    preload="auto">
+  </audio>
+
+  <script>
+    /* 1) إعدادات أساسية (في حالة مفيش API) */
+    const defaultConfig = {
+      card_title: "إجمالي تحصيل الشهر",
+      total_amount: "0",
+      top_month_label: "Top Achiever الشهر:",
+      top_month_name: "",
+      top_today_label: "Top Achiever اليوم:",
+      top_today_name: "",
+      background_color: "#f4d88c",
+      card_color: "#ffffff",
+      accent_color: "#e6a925",
+      text_color: "#333333",
+      font_family: "Cairo"
+    };
+
+    /* 2) URL بتاع Google Apps Script Web App */
+    const API_URL =
+      "https://script.google.com/macros/s/AKfycbwQa92E132qjwHo9Pat29wW5MEwmA9qKB98xMTL5EpvkxY46TZGwkFxhJcPVQcPLUj48w/exec";
+
+    let lastNumericAmount = null;
+
+    function parseAmount(value) {
+      if (typeof value === 'number') return value;
+      if (typeof value === 'string') {
+        const numeric = value.replace(/[^\d.-]/g, '');
+        return Number(numeric) || 0;
+      }
+      return 0;
+    }
+
+    function formatAmount(value) {
+      const n = Number(value) || 0;
+      return n.toLocaleString('en-EG') + ' EGP';
+    }
+
+    function animateNumber(element, from, to, formatter) {
+      const duration = 900;
+      const startTime = performance.now();
+
+      function frame(now) {
+        const progress = Math.min((now - startTime) / duration, 1);
+        const current = Math.round(from + (to - from) * progress);
+        element.textContent = formatter(current);
+
+        if (progress < 1) {
+          requestAnimationFrame(frame);
+        }
+      }
+
+      requestAnimationFrame(frame);
+    }
+
+    function playCelebrationSound() {
+      const audio = document.getElementById('celebration-sound');
+      if (!audio) return;
+      audio.currentTime = 0;
+      audio.play().catch(() => {});
+    }
+
+    function spawnConfetti() {
+      const layer = document.createElement('div');
+      layer.className = 'confetti-layer';
+
+      const colors = ['#e6a925', '#f4d88c', '#ffffff'];
+
+      for (let i = 0; i < 80; i++) {
+        const piece = document.createElement('span');
+        piece.className = 'confetti-piece';
+        piece.style.left = Math.random() * 100 + '%';
+        piece.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+        piece.style.animationDuration = (1.8 + Math.random()) + 's';
+        piece.style.animationDelay = (Math.random() * 0.4) + 's';
+        layer.appendChild(piece);
+      }
+
+      document.body.appendChild(layer);
+      setTimeout(() => layer.remove(), 2600);
+    }
+
+    function triggerCelebration() {
+      const card = document.getElementById('main-card');
+      card.classList.remove('celebrate');
+      void card.offsetWidth; // reflow
+      card.classList.add('celebrate');
+
+      playCelebrationSound();
+      spawnConfetti();
+    }
+
+    function updateTotalAmount(rawAmount) {
+      const el = document.getElementById('total-amount');
+      const newNumeric = parseAmount(rawAmount);
+
+      if (lastNumericAmount === null || isNaN(newNumeric)) {
+        el.textContent = formatAmount(newNumeric);
+      } else {
+        animateNumber(el, lastNumericAmount, newNumeric, formatAmount);
+        if (newNumeric > lastNumericAmount) {
+          triggerCelebration();
+        }
+      }
+
+      lastNumericAmount = newNumeric;
+      el.dataset.raw = newNumeric;
+    }
+
+    /* 3) الفنكشن اللي بتحدّث الكارت */
+    async function onConfigChange(config) {
+      const cardTitle = config.card_title || defaultConfig.card_title;
+      const rawAmount = config.total_amount || defaultConfig.total_amount;
+      const topMonthLabel = config.top_month_label || defaultConfig.top_month_label;
+      const topMonthName = config.top_month_name || defaultConfig.top_month_name;
+      const topTodayLabel = config.top_today_label || defaultConfig.top_today_label;
+      const topTodayName = config.top_today_name || defaultConfig.top_today_name;
+
+      const backgroundColor = config.background_color || defaultConfig.background_color;
+      const cardColor = config.card_color || defaultConfig.card_color;
+      const accentColor = config.accent_color || defaultConfig.accent_color;
+      const textColor = config.text_color || defaultConfig.text_color;
+      const fontFamily = config.font_family || defaultConfig.font_family;
+
+      // Texts
+      document.getElementById('card-title').textContent = cardTitle;
+      updateTotalAmount(rawAmount);
+      document.getElementById('top-month-label').textContent = topMonthLabel;
+      document.getElementById('top-month-name').textContent = topMonthName || "—";
+      document.getElementById('top-today-label').textContent = topTodayLabel;
+      document.getElementById('top-today-name').textContent = topTodayName || "—";
+
+      // Colors
+      document.querySelector('.gradient-bg').style.background =
+        `linear-gradient(135deg, ${backgroundColor} 0%, ${accentColor} 50%, #c97e1f 100%)`;
+      document.getElementById('main-card').style.backgroundColor = cardColor;
+      document.getElementById('total-amount').style.color = accentColor;
+      document.body.style.color = textColor;
+
+      // Font
+      document.body.style.fontFamily = `${fontFamily}, sans-serif`;
+    }
+
+    function mapToCapabilities(config) {
+      return {
+        recolorables: [
+          {
+            get: () => config.background_color || defaultConfig.background_color,
+            set: (value) => {
+              config.background_color = value;
+              window.elementSdk.setConfig({ background_color: value });
+            }
+          },
+          {
+            get: () => config.card_color || defaultConfig.card_color,
+            set: (value) => {
+              config.card_color = value;
+              window.elementSdk.setConfig({ card_color: value });
+            }
+          },
+          {
+            get: () => config.accent_color || defaultConfig.accent_color,
+            set: (value) => {
+              config.accent_color = value;
+              window.elementSdk.setConfig({ accent_color: value });
+            }
+          },
+          {
+            get: () => config.text_color || defaultConfig.text_color,
+            set: (value) => {
+              config.text_color = value;
+              window.elementSdk.setConfig({ text_color: value });
+            }
+          }
+        ],
+        borderables: [],
+        fontEditable: {
+          get: () => config.font_family || defaultConfig.font_family,
+          set: (value) => {
+            config.font_family = value;
+            window.elementSdk.setConfig({ font_family: value });
+          }
+        },
+        fontSizeable: undefined
+      };
+    }
+
+    function mapToEditPanelValues(config) {
+      return new Map([
+        ["card_title", config.card_title || defaultConfig.card_title],
+        ["total_amount", config.total_amount || defaultConfig.total_amount],
+        ["top_month_label", config.top_month_label || defaultConfig.top_month_label],
+        ["top_month_name", config.top_month_name || defaultConfig.top_month_name],
+        ["top_today_label", config.top_today_label || defaultConfig.top_today_label],
+        ["top_today_name", config.top_today_name || defaultConfig.top_today_name]
+      ]);
+    }
+
+    /* 4) جلب البيانات أوتوماتيك من Google Apps Script */
+    async function fetchFromApi() {
+      if (!API_URL) return;
+
+      try {
+        const res = await fetch(API_URL);
+        if (!res.ok) throw new Error("API error " + res.status);
+        const data = await res.json();
+
+        const apiConfig = {
+          card_title: "إجمالي تحصيل الشهر",
+          total_amount: data.totalMonthCollection || 0,
+          top_month_label: "Top Achiever الشهر:",
+          top_month_name: data.topAchieverMonth && data.topAchieverMonth.name || "",
+          top_today_label: "Top Achiever اليوم:",
+          top_today_name: data.topAchieverToday && data.topAchieverToday.name || ""
+        };
+
+        onConfigChange(apiConfig);
+
+        if (window.elementSdk && window.elementSdk.setConfig) {
+          window.elementSdk.setConfig(apiConfig);
+        }
+
+      } catch (err) {
+        console.error("Error fetching API:", err);
+      }
+    }
+
+    /* 5) تهيئة Canva SDK (لو موجود) + تشغيل التحديث الأوتوماتيك */
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange,
+        mapToCapabilities,
+        mapToEditPanelValues
+      });
+    }
+
+    // أول مرة + كل دقيقة
+    fetchFromApi();
+    setInterval(fetchFromApi, 60 * 1000);
+  </script>
+</body>
+</html>
